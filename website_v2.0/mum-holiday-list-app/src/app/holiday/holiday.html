@@ -4,7 +4,14 @@
     <p>Your Mumbai office holidays, all in one place.</p>
   </header> -->
 
-  @if (upcomingHoliday) {
+  @if (isLoaded && tableData.length === 0) {
+    <section class="upcoming-holiday" aria-label="Holiday list coming soon">
+      <span class="calendar-icon" aria-hidden="true">▦</span>
+      <div class="upcoming-copy">
+        <span class="upcoming-label">Coming soon</span><strong>{{ year }} holiday list</strong>
+      </div>
+    </section>
+  } @else if (upcomingHoliday) {
     <section class="upcoming-holiday" aria-label="Upcoming holiday">
       <span class="calendar-icon" aria-hidden="true">▦</span>
       <div class="upcoming-copy">
@@ -13,81 +20,83 @@
       </div>
       <span class="upcoming-date">{{ upcomingHoliday.date | date: 'EEE, dd MMM yyyy' }}</span>
     </section>
-  } @else {
+  } @else if (isLoaded) {
     <div class="upcoming-holiday">
       <h3>That's a wrap!</h3>
-      <p>You've reached the end of the 2026 holiday calendar.</p>
+      <p>You've reached the end of the {{ year }} holiday calendar.</p>
     </div>
   }
 
-  <section class="holiday-container card">
-    <div class="holiday-title">
-      <div>
-        <h2>Office holiday calendar</h2>
-        <p>Official Holiday Calendar · Mumbai</p>
+  @if (tableData.length) {
+    <section class="holiday-container card">
+      <div class="holiday-title">
+        <div>
+          <h2>Office holiday calendar</h2>
+          <p>Official Holiday Calendar · Mumbai</p>
+        </div>
+
+        <span class="year-tag">
+          {{ year }}
+        </span>
       </div>
 
-      <span class="year-tag">
-        {{ tableData[0].HolidayDate[0] | date: 'yyyy' }}
-      </span>
-    </div>
+      <div class="tableofholidays">
+        <table>
+          <caption>
+            Mumbai office holiday calendar
+          </caption>
 
-    <div class="tableofholidays">
-      <table>
-        <caption>
-          Mumbai office holiday calendar
-        </caption>
+          <thead>
+            <tr>
+              @for (headers of tableHeader; track headers) {
+                <th scope="col">{{ headers }}</th>
+              }
+            </tr>
+          </thead>
 
-        <thead>
-          <tr>
-            @for (headers of tableHeader; track headers) {
-              <th scope="col">{{ headers }}</th>
+          <tbody>
+            @for (months of tableData; track months.strMonthName; let index = $index) {
+              @for (holiday of months.strHolidayName; track $index; let holidayindex = $index) {
+                <tr
+                  [class.today-holiday]="isTodayHoliday(months.HolidayDate[holidayindex])"
+                  [class.next-holiday]="isUpcomingHoliday(months.HolidayDate[holidayindex])"
+                  [class.past-holiday]="isPastHoliday(months.HolidayDate[holidayindex])"
+                >
+                  <td>
+                    {{ getSrNo(index, holidayindex) }}
+                  </td>
+
+                  <td class="month-name">
+                    {{ months.strMonthName }}
+                  </td>
+
+                  <td class="date-cell">
+                    {{ months.HolidayDate[holidayindex] | date: 'dd MMM yyyy' }}
+                  </td>
+
+                  <td class="day-name">
+                    {{ getDay(months.HolidayDate[holidayindex]) }}
+                  </td>
+
+                  <td class="holiday-name">
+                    {{ holiday }}
+
+                    @if (isTodayHoliday(months.HolidayDate[holidayindex])) {
+                      <span class="now-badge">Now</span>
+                    } @else if (isUpcomingHoliday(months.HolidayDate[holidayindex])) {
+                      <span class="upcoming-badge">Upcoming</span>
+                    }
+                  </td>
+                </tr>
+              }
             }
-          </tr>
-        </thead>
+          </tbody>
+        </table>
+      </div>
 
-        <tbody>
-          @for (months of tableData; track months.strMonthName; let index = $index) {
-            @for (holiday of months.strHolidayName; track $index; let holidayindex = $index) {
-              <tr
-                [class.today-holiday]="isTodayHoliday(months.HolidayDate[holidayindex])"
-                [class.next-holiday]="isUpcomingHoliday(months.HolidayDate[holidayindex])"
-                [class.past-holiday]="isPastHoliday(months.HolidayDate[holidayindex])"
-              >
-                <td>
-                  {{ getSrNo(index, holidayindex) }}
-                </td>
-
-                <td class="month-name">
-                  {{ months.strMonthName }}
-                </td>
-
-                <td class="date-cell">
-                  {{ months.HolidayDate[holidayindex] | date: 'dd MMM yyyy' }}
-                </td>
-
-                <td class="day-name">
-                  {{ getDay(months.HolidayDate[holidayindex]) }}
-                </td>
-
-                <td class="holiday-name">
-                  {{ holiday }}
-
-                  @if (isTodayHoliday(months.HolidayDate[holidayindex])) {
-                    <span class="now-badge">Now</span>
-                  } @else if (isUpcomingHoliday(months.HolidayDate[holidayindex])) {
-                    <span class="upcoming-badge">Upcoming</span>
-                  }
-                </td>
-              </tr>
-            }
-          }
-        </tbody>
-      </table>
-    </div>
-
-    <p class="table-note">
-      A little time to recharge. Plan your workdays around the office calendar.
-    </p>
-  </section>
+      <p class="table-note">
+        A little time to recharge. Plan your workdays around the office calendar.
+      </p>
+    </section>
+  }
 </div>

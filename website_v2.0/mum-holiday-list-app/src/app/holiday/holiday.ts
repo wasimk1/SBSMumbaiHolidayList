@@ -1,5 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+
+interface Holidays {
+  name: string;
+  date: Date;
+}
 
 @Component({
   imports: [DatePipe],
@@ -8,10 +14,6 @@ import { Component, OnInit } from '@angular/core';
   templateUrl: './holiday.html',
 })
 export class Holiday implements OnInit {
-  // Image properties
-  strImageName: string = '';
-  strAltName: string = 'mumbai holiday list 2026';
-
   // Other properties
   intSrNo: number = 0;
 
@@ -20,49 +22,55 @@ export class Holiday implements OnInit {
 
   tableHeader: string[] = ['Sr.No.', 'Month', 'Date', 'Day', 'Holiday'];
 
-  // Holiday data
-  tableData: any[] = [
-    {
-      strMonthName: 'January',
-      strHolidayName: ['Republic Day'],
-      HolidayDate: [new Date('2026-01-26')],
-    },
-    {
-      strMonthName: 'March',
-      strHolidayName: ['Holi', 'Gudi Padwa', 'Eid-ul-Fitr'],
-      HolidayDate: [new Date('2026-03-03'), new Date('2026-03-19'), new Date('2026-03-21')],
-    },
-    {
-      strMonthName: 'May',
-      strHolidayName: ['Maharashtra Day', 'Bakri Eid'],
-      HolidayDate: [new Date('2026-05-01'), new Date('2026-05-27')],
-    },
-    {
-      strMonthName: 'August',
-      strHolidayName: ['Independence Day', 'Raksha Bandhan'],
-      HolidayDate: [new Date('2026-08-15'), new Date('2026-08-28')],
-    },
-    {
-      strMonthName: 'September',
-      strHolidayName: ['Krishna Janmashtami', 'Ganesh Chaturthi'],
-      HolidayDate: [new Date('2026-09-04'), new Date('2026-09-14')],
-    },
-    {
-      strMonthName: 'October',
-      strHolidayName: ['Gandhi Jayanti', 'Dussehra'],
-      HolidayDate: [new Date('2026-10-02'), new Date('2026-10-20')],
-    },
-    {
-      strMonthName: 'November',
-      strHolidayName: ['Diwali', 'Diwali', 'Diwali'],
-      HolidayDate: [new Date('2026-11-09'), new Date('2026-11-10'), new Date('2026-11-11')],
-    },
-    {
-      strMonthName: 'December',
-      strHolidayName: ['Christmas'],
-      HolidayDate: [new Date('2026-12-25')],
-    },
-  ];
+  // Holiday data, loaded from public/data/holidays.json
+  tableData: any[] = [];
+  year = new Date().getFullYear();
+  isLoaded = false;
+
+  private readonly http = inject(HttpClient);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private holidays: Holidays[] = [];
+
+  private loadHolidays(): void {
+    this.http.get<{ date: string; name: string }[]>('data/holidays.json').subscribe({
+      next: (items) => {
+        this.holidays = items
+          .map((item) => ({ name: item.name, date: this.parseDate(item.date) }))
+          .sort((a, b) => a.date.getTime() - b.date.getTime());
+
+        this.buildTable();
+        this.getHolidayInfo();
+        this.isLoaded = true;
+        this.cdr.markForCheck();
+      },
+      error: (error) => console.error('Could not load holidays.json', error),
+    });
+  }
+
+  // 'yyyy-MM-dd' as local time (new Date(string) would treat it as UTC)
+  private parseDate(value: string): Date {
+    const [year, month, day] = value.split('-').map(Number);
+    return new Date(year, month - 1, day);
+  }
+
+  // Show only the current year. Old years are never displayed.
+  private buildTable(): void {
+    this.year = new Date().getFullYear();
+    this.tableData = [];
+
+    for (const holiday of this.holidays.filter((h) => h.date.getFullYear() === this.year)) {
+      const monthName = holiday.date.toLocaleDateString('en-US', { month: 'long' });
+      let month = this.tableData.at(-1);
+
+      if (month?.strMonthName !== monthName) {
+        month = { strMonthName: monthName, strHolidayName: [], HolidayDate: [] };
+        this.tableData.push(month);
+      }
+
+      month.strHolidayName.push(holiday.name);
+      month.HolidayDate.push(holiday.date);
+    }
+  }
 
   // Get day name from date
   getDay(date: Date): string {
@@ -93,23 +101,7 @@ export class Holiday implements OnInit {
   getHolidayInfo(): void {
     const today = this.normalizeDate(new Date());
 
-    const allHolidays: any[] = [];
-
-    // Collect all holidays
-    for (const month of this.tableData) {
-      for (let i = 0; i < month.HolidayDate.length; i++) {
-        const holidayDate = this.normalizeDate(month.HolidayDate[i]);
-
-        allHolidays.push({
-          name: month.strHolidayName[i],
-          date: holidayDate,
-          month: month.strMonthName,
-        });
-      }
-    }
-
-    // Sort holidays by date
-    allHolidays.sort((a, b) => a.date.getTime() - b.date.getTime());
+    const allHolidays = this.holidays;
 
     // Find today's holiday
     this.currentHoliday = allHolidays.find((h) => h.date.getTime() === today.getTime()) || null;
@@ -140,6 +132,6 @@ export class Holiday implements OnInit {
   }
 
   ngOnInit(): void {
-    this.getHolidayInfo();
+    this.loadHolidays();
   }
 }
